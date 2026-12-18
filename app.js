@@ -990,6 +990,7 @@
     const finished = S.tournament && BP.ranking(S.tournament).finished;
     const item = (act, icon, label, extra) => '<button class="menu-item' + (extra || '') + '" data-act="' + act + '"><span class="mi">' + icon + '</span>' + label + '</button>';
     openSheet('<h3>Menü</h3><div class="sub">Alles wird automatisch auf diesem Gerät gespeichert.</div><div class="menu-list">' +
+      item('share-app', '📲', 'App teilen (QR-Code)') +
       item('menu-rules', '📜', 'Hausregeln') +
       (finished ? item('menu-podium', '🏆', 'Siegerehrung') : '') +
       item('export', '💾', 'Backup exportieren (JSON)') +
@@ -997,6 +998,26 @@
       (S.tournament ? item('new-tournament', '🔄', 'Neues Turnier …') : '') +
       item('reset-all', '🗑️', 'Alles löschen', ' danger') +
       '</div><p class="muted small center" style="margin-top:14px">Bierpong Turnier · v1.0 · ' + (navigator.serviceWorker && navigator.serviceWorker.controller ? 'offline bereit ✓' : 'online') + '</p>');
+  }
+
+  function appUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
+
+  function shareAppSheet() {
+    openSheet('<h3>App teilen</h3><div class="sub">Andere können die App selbst installieren – kostenlos.</div>' +
+      '<div class="qr-box"><img src="qr.png" alt="QR-Code zur Bierpong-App" width="260" height="304"></div>' +
+      '<p class="center small" style="margin:12px 0 14px">Mit der Kamera scannen → in Safari öffnen → Teilen ⬆️ → „Zum Home-Bildschirm“</p>' +
+      '<div class="btn-row"><button class="btn ghost" data-act="close-sheet">Schließen</button><button class="btn primary" data-act="share-link">Link teilen …</button></div>' +
+      '<p class="center small muted" style="margin-top:12px">Geteilt wird die App, nicht dein Turnier – jede Person hat ihre eigenen Daten.</p>');
+  }
+
+  async function shareLink() {
+    const url = appUrl();
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Bierpong Turnier', text: 'Hol dir die Bierpong-Turnier-App 🍺', url }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); toast('🔗 Link kopiert'); }
+    catch (e) { toast(url); }
   }
 
   function newTournamentSheet() {
@@ -1113,6 +1134,9 @@
     win: (el) => saveResult(el.dataset.k),
     'clear-result': () => clearResult(),
     confetti: () => confetti(),
+    'share-app': () => shareAppSheet(),
+    'share-link': () => shareLink(),
+    'close-sheet': () => closeSheet(),
     'menu-rules': () => openPage('rules'),
     'menu-podium': () => openPage('podium'),
     'edit-rule': (el) => editRule(el.dataset.id),

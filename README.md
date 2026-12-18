@@ -4,6 +4,8 @@ Progressive Web App zur kompletten Verwaltung eines Bierpong-Turniers – optimi
 
 **App öffnen:** https://timoallesklar124.github.io/bierpong-App/
 
+<img src="qr.png" alt="QR-Code zur App" width="220">
+
 ## Funktionen
 - **Spieler**: Name + Enter, sofort der nächste (mehrere mit Komma trennen)
 - **Teams**: Teamgröße 1–4, Zufallsgenerator mit Misch-Animation, manuell zusammenstellen, lustige Zufallsnamen, Lösungen für ungerade Spielerzahlen (größeres Team, kleineres Team, Joker)

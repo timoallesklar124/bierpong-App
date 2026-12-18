@@ -1,6 +1,6 @@
 /* Service Worker: speichert alle Dateien, damit die App komplett offline läuft.
  * Bei Änderungen an der App die VERSION erhöhen, dann wird der Cache erneuert. */
-const VERSION = 'bierpong-v1';
+const VERSION = 'bierpong-v2';
 const FILES = [
   './',
   './index.html',
@@ -11,7 +11,8 @@ const FILES = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './apple-touch-icon.png'
+  './apple-touch-icon.png',
+  './qr.png'
 ];
 
 self.addEventListener('install', (event) => {
