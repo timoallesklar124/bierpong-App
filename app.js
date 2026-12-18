@@ -5,6 +5,9 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 
+  // Home-Bildschirm-App (ältere iOS-Versionen kennen display-mode nicht)
+  if (navigator.standalone) document.documentElement.classList.add('standalone');
+
   let S = Store.load();
   const ui = {
     tab: S.ui.tab || 'players',
@@ -173,7 +176,7 @@
   function renderPlayers() {
     const n = S.players.length;
     let h = '<form class="add-row" id="addPlayerForm" autocomplete="off">' +
-      '<input class="field" id="playerInput" name="name" placeholder="Name eingeben + Enter" enterkeyhint="next" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="40">' +
+      '<input class="field" id="playerInput" name="name" placeholder="Name eingeben + Enter" enterkeyhint="next" autocapitalize="words" autocorrect="off" spellcheck="false">' +
       '<button class="btn primary" type="submit" aria-label="Hinzufügen" data-keepfocus>+</button></form>';
     h += '<div id="playerListWrap">' + playerListHTML() + '</div>';
     if (!n) {

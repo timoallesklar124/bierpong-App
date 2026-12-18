@@ -38,7 +38,16 @@ button { font: inherit; color: inherit; }
 /* 16px verhindert das Zoom-Springen von iOS bei Eingaben */
 input, textarea, select { font-size: 16px; font-family: inherit; }
 
-#app { display: flex; flex-direction: column; height: 100%; }
+body { overflow: hidden; }
+/* App-Rahmen: Kopfzeile, Inhalt (scrollt) und Tab-Leiste übereinander.
+   Safari: 100dvh passt sich der ein-/ausfahrenden Adressleiste an → Leiste sitzt über der Suchleiste. */
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+/* Home-Bildschirm-App: iOS rechnet 100% / 100dvh dort um die Statusleistenhöhe zu kurz.
+   100vh ist hier die echte volle Bildschirmhöhe → Leiste sitzt ganz unten. */
+@media (display-mode: standalone) {
+  html, body, #app { height: 100vh; }
+}
+html.standalone, html.standalone body, html.standalone #app { height: 100vh; }
 
 /* ---------- Kopfzeile ---------- */
 .topbar {
@@ -68,7 +77,7 @@ input, textarea, select { font-size: 16px; font-family: inherit; }
 /* ---------- Hauptbereich ---------- */
 #view {
   flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
-  padding: 16px calc(var(--safe-right) + 16px) calc(var(--tabbar-h) + var(--safe-bottom) + 24px) calc(var(--safe-left) + 16px);
+  padding: 16px calc(var(--safe-right) + 16px) 24px calc(var(--safe-left) + 16px);
   outline: none;
 }
 #view.enter > * { animation: fadeUp .28s ease both; }
@@ -79,7 +88,7 @@ input, textarea, select { font-size: 16px; font-family: inherit; }
 
 /* ---------- Tab-Leiste ---------- */
 .tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  position: relative; flex: none; z-index: 30;
   display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 6px calc(var(--safe-right) + 4px) calc(var(--safe-bottom) + 6px) calc(var(--safe-left) + 4px);
   background: rgba(22, 16, 41, .94);
