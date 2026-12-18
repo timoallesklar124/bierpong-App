@@ -444,3 +444,7 @@ label.lbl { display: block; font-size: 13px; font-weight: 700; color: var(--mute
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- App teilen ---------- */
+.qr-box { background: #fff; border-radius: 20px; padding: 12px; margin: 4px auto 0; width: fit-content; max-width: 100%; }
+.qr-box img { display: block; width: 260px; max-width: 100%; height: auto; }
