@@ -1,0 +1,17 @@
+{
+  "name": "Bierpong Turnier",
+  "short_name": "Bierpong",
+  "description": "Bierpong-Turniere verwalten: Spieler, Teams, Turnierbaum, Tische und Statistik – komplett offline.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f0b1e",
+  "theme_color": "#0f0b1e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

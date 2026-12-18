@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0f0b1e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bierpong">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Bierpong-Turnier verwalten: Spieler, Teams, Turnierbaum, Tische und Statistik – offline.">
+  <title>Bierpong Turnier</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <button class="icon-btn" id="backBtn" hidden aria-label="Zurück">‹</button>
+      <h1 id="title">Bierpong</h1>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="undoBtn" hidden aria-label="Rückgängig">↶</button>
+        <button class="icon-btn" id="menuBtn" aria-label="Menü">⋯</button>
+      </div>
+    </header>
+
+    <main id="view" tabindex="-1"></main>
+
+    <nav class="tabbar" id="tabbar">
+      <button data-tab="players"><span class="ti">👥</span><span>Spieler</span></button>
+      <button data-tab="teams"><span class="ti">🤝</span><span>Teams</span></button>
+      <button data-tab="bracket"><span class="ti">🏆</span><span>Turnier</span></button>
+      <button data-tab="next"><span class="ti">🍺</span><span>Nächste</span></button>
+      <button data-tab="stats"><span class="ti">📊</span><span>Statistik</span></button>
+    </nav>
+  </div>
+
+  <div id="sheetBackdrop" class="backdrop" hidden></div>
+  <section id="sheet" class="sheet" hidden role="dialog" aria-modal="true"></section>
+
+  <div id="dialogBackdrop" class="backdrop dialog-backdrop" hidden>
+    <div class="dialog" role="alertdialog" aria-modal="true">
+      <p id="dialogText"></p>
+      <div class="dialog-actions">
+        <button class="btn ghost" id="dialogCancel">Abbrechen</button>
+        <button class="btn primary" id="dialogOk">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+
+  <script src="logic.js"></script>
+  <script src="store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
