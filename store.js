@@ -31,6 +31,7 @@
       rules: defaultRules(),
       tournament: null,
       undo: [],
+      history: [],
       ui: { tab: 'players', zoom: 1 }
     };
   }
@@ -44,6 +45,7 @@
     if (!Array.isArray(out.teams)) out.teams = [];
     if (!Array.isArray(out.rules)) out.rules = defaultRules();
     if (!Array.isArray(out.undo)) out.undo = [];
+    if (!Array.isArray(out.history)) out.history = [];
     out.version = 1;
     return out;
   }
