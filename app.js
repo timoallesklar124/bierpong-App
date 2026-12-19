@@ -157,6 +157,7 @@
 
   function go(tab) {
     ui.page = null;
+    ui.archiveId = null;
     ui.tab = tab;
     S.ui.tab = tab;
     save();
@@ -164,11 +165,13 @@
     render({ enter: true });
   }
 
-  function openPage(page) {
+  function openPage(page, archiveId) {
     ui.page = page;
+    ui.archiveId = archiveId || null;
     closeSheet();
     render({ enter: true });
-    if (page === 'podium' && BP.ranking(S.tournament || { teamIds: [], matches: [] }).finished) setTimeout(() => confetti(), 900);
+    const md = page === 'podium' ? podiumModel() : null;
+    if (md && md.finished) setTimeout(() => confetti(), 900);
   }
 
   /* ================= SPIELER ================= */
@@ -190,8 +193,9 @@
     if (!n) return '';
     const size = S.settings.teamSize;
     let h = '<div class="section-title"><span>' + plural(n, 'Spieler', 'Spieler') + '</span><small>' +
-      (n >= size ? '→ ca. ' + plural(Math.floor(n / size), 'Team', 'Teams') + ' à ' + size : '') + '</small></div><ul class="list">';
-    S.players.forEach((p, i) => {
+      (n >= size ? '→ ca. ' + plural(Math.floor(n / size), 'Team', 'Teams') + ' à ' + size + ' · ' : '') + 'neueste oben</small></div><ul class="list">';
+    // Neueste zuerst: so bleibt der gerade eingetippte Name direkt unter dem Eingabefeld sichtbar
+    S.players.map((p, i) => [p, i]).reverse().forEach(([p, i]) => {
       h += '<li class="list-item' + (ui.newPlayer === p.id ? ' new' : '') + '"><span class="num">' + (i + 1) + '</span>' +
         '<span class="name" data-act="edit-player" data-id="' + p.id + '">' + esc(p.name) + (p.joker ? '<span class="jk pill ot">Joker</span>' : '') + '</span>' +
         '<button class="icon-btn" data-act="edit-player" data-id="' + p.id + '" aria-label="Bearbeiten">✏️</button>' +
@@ -225,8 +229,8 @@
     save();
     refreshPlayerList();
     ui.newPlayer = null;
-    const last = $('#playerListWrap .list-item:last-child');
-    if (last) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // Eingabefeld und neuester Name bleiben oben sichtbar (kein Wegscrollen hinter die Tastatur)
+    $('#view').scrollTop = 0;
     if (dupes.length) toast('Gibt es schon: ' + dupes.join(', '));
     vibrate(10);
   }
@@ -422,6 +426,51 @@
 
   /* ================= TURNIER ================= */
 
+  function fmtDate(ts) {
+    const d = new Date(ts);
+    const pad = (x) => String(x).padStart(2, '0');
+    return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear();
+  }
+
+  function defaultTourName() {
+    const base = 'Turnier vom ' + fmtDate(Date.now());
+    const used = new Set((S.history || []).map((h) => h.name));
+    if (!used.has(base)) return base;
+    let k = 2;
+    while (used.has(base + ' (' + k + ')')) k++;
+    return base + ' (' + k + ')';
+  }
+
+  function tourName(t) { return t.name || ('Turnier vom ' + fmtDate(t.createdAt)); }
+
+  /** Kopfkarte: welches Turnier ist gemeint? */
+  function tourHeadHTML(t) {
+    const finished = BP.ranking(t).finished;
+    return '<div class="tour-head" data-act="rename-tour"><span class="th-icon">🏆</span><div class="grow"><b>' + esc(tourName(t)) + ' <span class="muted small">✏️</span></b>' +
+      '<span class="muted small">' + esc(MODE_NAMES[t.mode]) + ' · ' + plural(t.teamIds.length, 'Team', 'Teams') + '</span></div>' +
+      (finished ? '<span class="pill">beendet ✓</span>' : '<span class="pill live">läuft</span>') + '</div>';
+  }
+
+  function newTourButtonHTML(primary) {
+    return '<button class="btn ' + (primary ? 'primary' : 'ghost') + ' block" data-act="new-tournament" style="margin:14px 0 4px">🔄 Neues Turnier starten</button>';
+  }
+
+  /** Aktuelles Turnier in den Verlauf legen (nur wenn schon gespielt wurde) */
+  function archiveCurrent() {
+    const t = S.tournament;
+    if (!t) return;
+    const R = BP.resolve(t);
+    const played = t.matches.filter((m) => R.get(m.id).status === 'done').length;
+    if (!played) return;
+    const rk = BP.ranking(t);
+    S.history = S.history || [];
+    S.history.unshift({
+      id: t.id, name: tourName(t), createdAt: t.createdAt, endedAt: Date.now(), finished: rk.finished,
+      mode: t.mode, teamCount: t.teamIds.length, games: played,
+      rows: rk.rows.map((r) => ({ place: r.place, name: teamName(r.team), players: teamPlayers(r.team), wins: r.wins, losses: r.losses, diff: r.diff }))
+    });
+  }
+
   function eligibleTeams() { return S.teams.filter((t) => t.playerIds.length > 0); }
 
   function renderBracket() {
@@ -430,10 +479,11 @@
     const R = BP.resolve(t);
     const rk = BP.ranking(t);
     const z = S.ui.zoom || 1;
-    let h = '';
+    let h = tourHeadHTML(t);
     if (rk.finished) {
-      h += '<div class="champ-banner" data-act="page" data-page="podium"><div class="trophy">🏆</div><div class="muted small">Turniersieger</div><div class="cn">' + esc(teamName(rk.champion)) + '</div>' +
-        '<div class="muted small">' + esc(teamPlayers(rk.champion)) + '</div><button class="btn beer" style="margin-top:12px">Zur Siegerehrung</button></div>';
+      h += '<div class="champ-banner"><div class="trophy">🏆</div><div class="muted small">Turniersieger</div><div class="cn">' + esc(teamName(rk.champion)) + '</div>' +
+        '<div class="muted small">' + esc(teamPlayers(rk.champion)) + '</div><button class="btn beer" style="margin-top:12px" data-act="page" data-page="podium">Zur Siegerehrung</button>' +
+        newTourButtonHTML(true) + '</div>';
     }
     h += '<div class="bracket-toolbar"><span class="grow">' + MODE_NAMES[t.mode] + ' · ' + plural(t.teamIds.length, 'Team', 'Teams') + '</span>' +
       '<div class="zoom-btns"><button data-act="zoom" data-v="-1" aria-label="Verkleinern">−</button><span id="zoomLbl">' + Math.round(z * 100) + '%</span><button data-act="zoom" data-v="1" aria-label="Vergrößern">+</button></div></div>';
@@ -465,6 +515,7 @@
     }
     h += '</div>';
     h += '<p class="muted small center">Spiel antippen, um das Ergebnis einzutragen. Mit zwei Fingern zoomen.</p>';
+    if (!rk.finished) h += '<button class="btn ghost block" data-act="new-tournament" style="margin-top:18px">Turnier beenden / neu starten</button>';
     return h;
   }
 
@@ -631,6 +682,7 @@
     if (S.settings.shuffleSeeds) ids = BP.shuffle(ids);
     let t;
     try { t = BP.createTournament(ids, S.settings); } catch (e) { toast(e.message); return; }
+    t.name = defaultTourName();
     Store.pushUndo(S, 'Turnierstart');
     S.tournament = t;
     BP.assignTables(t, S.settings.tables);
@@ -807,10 +859,11 @@
         '<button class="btn primary" data-act="go" data-tab="bracket">Turnier einrichten</button></div>';
     }
     const rk = BP.ranking(t);
-    let h = '';
+    let h = tourHeadHTML(t);
     if (rk.finished) {
       h += '<div class="champ-banner"><div class="trophy">🏆</div><div class="muted small">Turniersieger</div><div class="cn">' + esc(teamName(rk.champion)) + '</div>' +
-        '<div class="muted small">' + esc(teamPlayers(rk.champion)) + '</div><button class="btn beer" style="margin-top:12px" data-act="page" data-page="podium">Zur Siegerehrung</button></div>';
+        '<div class="muted small">' + esc(teamPlayers(rk.champion)) + '</div><button class="btn beer" style="margin-top:12px" data-act="page" data-page="podium">Zur Siegerehrung</button>' +
+        newTourButtonHTML(true) + '</div>';
       return h;
     }
     const q = BP.queue(t);
@@ -854,7 +907,9 @@
     if (!t) {
       return '<div class="kpis"><div class="kpi"><div class="v">' + S.players.length + '</div><div class="l">Spieler</div></div>' +
         '<div class="kpi"><div class="v">' + S.teams.length + '</div><div class="l">Teams</div></div></div>' +
-        '<div class="empty"><div class="big">📊</div>Statistiken erscheinen, sobald das Turnier läuft.</div>';
+        (S.history && S.history.length ? '<div class="banner info"><b>Gerade kein Turnier aktiv.</b> Unten findest du deine früheren Turniere.</div>'
+          : '<div class="empty"><div class="big">📊</div>Statistiken erscheinen, sobald das Turnier läuft.</div>') +
+        historyHTML();
     }
     const R = BP.resolve(t);
     const rk = BP.ranking(t);
@@ -869,14 +924,14 @@
     const rows = rk.rows;
     const bestDiff = rows.slice().sort((a, b) => b.diff - a.diff)[0];
     const mostWins = rows.slice().sort((a, b) => b.wins - a.wins)[0];
-    let h = '<div class="kpis">' +
+    let h = tourHeadHTML(t) + '<div class="kpis">' +
       '<div class="kpi"><div class="v">' + done.length + '<span class="muted" style="font-size:16px">/' + real.length + '</span></div><div class="l">Spiele gespielt</div></div>' +
       '<div class="kpi"><div class="v">' + (hits || '–') + '</div><div class="l">Becher getroffen 🍺</div></div>' +
       '<div class="kpi"><div class="l">Meiste Siege</div><div class="s">' + (mostWins && mostWins.wins ? esc(teamName(mostWins.team)) + ' (' + mostWins.wins + ')' : '–') + '</div></div>' +
       '<div class="kpi"><div class="l">Beste Becherdifferenz</div><div class="s">' + (bestDiff && bestDiff.diff > 0 ? esc(teamName(bestDiff.team)) + ' (+' + bestDiff.diff + ')' : '–') + '</div></div>' +
       '</div>';
     if (ots) h += '<p class="muted small" style="margin:-4px 2px 12px">⏱️ ' + plural(ots, 'Spiel', 'Spiele') + ' mit Overtime</p>';
-    if (rk.finished) h += '<button class="btn beer block" data-act="page" data-page="podium" style="margin-bottom:12px">🏆 Siegerehrung anzeigen</button>';
+    if (rk.finished) h += '<button class="btn beer block" data-act="page" data-page="podium" style="margin-bottom:4px">🏆 Siegerehrung anzeigen</button>' + newTourButtonHTML(false);
     h += '<div class="section-title"><span>' + (rk.finished ? 'Endstand' : 'Zwischenstand') + '</span><small>S–N · Becherdiff.</small></div>';
     const maxW = Math.max(1, ...rows.map((r) => r.wins));
     rows.forEach((r) => {
@@ -886,6 +941,19 @@
         '<div class="nums"><b>' + r.wins + '–' + r.losses + '</b><br><span class="' + (r.diff > 0 ? 'pos' : r.diff < 0 ? 'neg' : '') + '">' + (r.diff > 0 ? '+' : '') + r.diff + '</span></div></div>';
     });
     if (!rk.finished) h += '<p class="muted small center">Ranking während des Turniers: Siege, dann Becherdifferenz. Am Ende zählt die Platzierung im Turnierbaum.</p>';
+    return h + historyHTML();
+  }
+
+  function historyHTML() {
+    const list = S.history || [];
+    if (!list.length) return '';
+    let h = '<div class="section-title"><span>Frühere Turniere</span><small>antippen für Endstand</small></div>';
+    list.forEach((a) => {
+      const champ = a.rows.find((r) => r.place === 1);
+      h += '<div class="rank-row hist" data-act="open-archive" data-id="' + esc(a.id) + '"><span class="pl ' + (a.finished ? 'p1' : '') + '">' + (a.finished ? '🏆' : '–') + '</span>' +
+        '<div class="info"><b>' + esc(a.finished && champ ? champ.name : 'Ohne Sieger beendet') + '</b><span class="muted small">' + esc(a.name) + ' · ' + esc(MODE_NAMES[a.mode] || '') + ' · ' + plural(a.teamCount, 'Team', 'Teams') + '</span></div>' +
+        '<span class="muted" style="font-size:22px">›</span></div>';
+    });
     return h;
   }
 
@@ -911,31 +979,49 @@
 
   /* ================= SIEGEREHRUNG ================= */
 
-  function renderPodium() {
+  /** Daten für die Siegerehrung: aktuelles Turnier oder Eintrag aus dem Verlauf */
+  function podiumModel() {
+    if (ui.archiveId) {
+      const a = (S.history || []).find((x) => x.id === ui.archiveId);
+      if (!a) return null;
+      return Object.assign({ archived: true }, a);
+    }
     const t = S.tournament;
-    const rk = t ? BP.ranking(t) : null;
-    if (!rk || !rk.finished) {
+    if (!t) return null;
+    const rk = BP.ranking(t);
+    return { archived: false, name: tourName(t), createdAt: t.createdAt, finished: rk.finished, mode: t.mode, teamCount: t.teamIds.length,
+      rows: rk.rows.map((r) => ({ place: r.place, name: teamName(r.team), players: teamPlayers(r.team), wins: r.wins, losses: r.losses, diff: r.diff })) };
+  }
+
+  function renderPodium() {
+    const md = podiumModel();
+    if (!md || (!md.finished && !md.archived)) {
       return '<div class="empty"><div class="big">🏆</div><b>Noch kein Sieger</b><br>Die Siegerehrung gibt es, sobald das Finale gespielt ist.</div>';
     }
-    const byPlace = (p) => rk.rows.filter((r) => r.place === p);
-    const who = (rows, medal) => rows.length ? '<div class="who"><div class="medal">' + medal + '</div>' + rows.map((r) => '<b>' + esc(teamName(r.team)) + '</b><span>' + esc(teamPlayers(r.team)) + '</span>').join('') + '</div>' : '<div class="who"></div>';
-    let h = '<div class="podium-wrap"><div style="font-size:15px" class="muted">' + MODE_NAMES[t.mode] + ' · ' + plural(t.teamIds.length, 'Team', 'Teams') + '</div>' +
+    const head = '<div class="tour-head"><span class="th-icon">' + (md.archived ? '📜' : '🏆') + '</span><div class="grow"><b>' + esc(md.name) + '</b>' +
+      '<span class="muted small">' + esc(MODE_NAMES[md.mode] || '') + ' · ' + plural(md.teamCount, 'Team', 'Teams') + (md.archived ? ' · gespeichert' : '') + '</span></div></div>';
+    const rankRow = (r) => '<div class="rank-row"><span class="pl' + (r.place <= 3 && md.finished ? ' p' + r.place : '') + '">' + r.place + '</span><div class="info"><b>' + esc(r.name) + '</b><span class="muted small">' + esc(r.players) + '</span></div>' +
+      '<div class="nums"><b>' + r.wins + '–' + r.losses + '</b><br><span class="' + (r.diff > 0 ? 'pos' : r.diff < 0 ? 'neg' : '') + '">' + (r.diff > 0 ? '+' : '') + r.diff + '</span></div></div>';
+    const footer = md.archived
+      ? '<div class="btn-row" style="margin-top:16px"><button class="btn danger" data-act="del-archive" data-id="' + esc(md.id) + '">Aus Verlauf löschen</button></div>'
+      : newTourButtonHTML(true);
+    if (!md.finished) {
+      return head + '<div class="banner">Dieses Turnier wurde vor dem Finale beendet. Stand beim Beenden:</div>' + md.rows.map(rankRow).join('') + footer;
+    }
+    const byPlace = (p) => md.rows.filter((r) => r.place === p);
+    const who = (rows, medal) => rows.length ? '<div class="who"><div class="medal">' + medal + '</div>' + rows.map((r) => '<b>' + esc(r.name) + '</b><span>' + esc(r.players) + '</span>').join('') + '</div>' : '<div class="who"></div>';
+    let h = head + '<div class="podium-wrap">' +
       '<div class="podium-title">Glückwunsch!</div>' +
       '<div class="podium">' +
       '<div class="step s2">' + who(byPlace(2), '🥈') + '<div class="block">2</div></div>' +
       '<div class="step s1">' + who(byPlace(1), '🥇') + '<div class="block">1</div></div>' +
       '<div class="step s3">' + who(byPlace(3), '🥉') + '<div class="block">3</div></div>' +
       '</div><button class="btn primary" data-act="confetti">🎉 Nochmal feiern</button></div>';
-    const rest = rk.rows.filter((r) => r.place > 3);
+    const rest = md.rows.filter((r) => r.place > 3);
     if (rest.length) {
-      h += '<div class="section-title"><span>Weitere Platzierungen</span></div>';
-      rest.forEach((r) => {
-        h += '<div class="rank-row"><span class="pl">' + r.place + '</span><div class="info"><b>' + esc(teamName(r.team)) + '</b><span class="muted small">' + esc(teamPlayers(r.team)) + '</span></div>' +
-          '<div class="nums"><b>' + r.wins + '–' + r.losses + '</b><br><span class="' + (r.diff > 0 ? 'pos' : r.diff < 0 ? 'neg' : '') + '">' + (r.diff > 0 ? '+' : '') + r.diff + '</span></div></div>';
-      });
+      h += '<div class="section-title"><span>Weitere Platzierungen</span></div>' + rest.map(rankRow).join('');
     }
-    h += '<div class="btn-row" style="margin-top:16px"><button class="btn ghost" data-act="new-tournament">Neues Turnier</button></div>';
-    return h;
+    return h + footer;
   }
 
   /* ---------- Konfetti ---------- */
@@ -998,7 +1084,7 @@
       (finished ? item('menu-podium', '🏆', 'Siegerehrung') : '') +
       item('export', '💾', 'Backup exportieren (JSON)') +
       item('import', '📂', 'Backup importieren') +
-      (S.tournament ? item('new-tournament', '🔄', 'Neues Turnier …') : '') +
+      (S.tournament ? item('new-tournament', '🔄', 'Neues Turnier starten') : '') +
       item('reset-all', '🗑️', 'Alles löschen', ' danger') +
       '</div><p class="muted small center" style="margin-top:14px">Bierpong Turnier · v1.0 · ' + (navigator.serviceWorker && navigator.serviceWorker.controller ? 'offline bereit ✓' : 'online') + '</p>');
   }
@@ -1024,10 +1110,12 @@
   }
 
   function newTournamentSheet() {
-    openSheet('<h3>Neues Turnier</h3><div class="sub">Spieler bleiben erhalten. Das aktuelle Turnier wird beendet.</div><div class="menu-list">' +
-      '<button class="menu-item" data-act="new-same"><span class="mi">🔁</span>Mit denselben Teams</button>' +
-      '<button class="menu-item" data-act="new-teams"><span class="mi">🎲</span>Teams neu bilden</button>' +
-      '</div><p class="muted small center" style="margin-top:12px">Tipp: Vorher ein Backup exportieren, wenn du das Ergebnis behalten willst.</p>');
+    const finished = S.tournament && BP.ranking(S.tournament).finished;
+    openSheet('<h3>Neues Turnier starten</h3><div class="sub">' + (finished ? '„' + esc(tourName(S.tournament)) + '“ ist fertig. ' : '„' + esc(S.tournament ? tourName(S.tournament) : '') + '“ läuft noch und wird beendet. ') +
+      'Spieler bleiben erhalten. Wie geht’s weiter?</div><div class="menu-list">' +
+      '<button class="menu-item" data-act="new-same"><span class="mi">🔁</span><span>Mit denselben Teams<br><span class="muted small">direkt zur Turnier-Einrichtung</span></span></button>' +
+      '<button class="menu-item" data-act="new-teams"><span class="mi">🎲</span><span>Teams neu bilden<br><span class="muted small">neue Teams aus denselben Spielern</span></span></button>' +
+      '</div><p class="muted small center" style="margin-top:12px">📜 Das bisherige Turnier wird gespeichert: Statistik → Frühere Turniere.</p>');
   }
 
   async function exportBackup() {
@@ -1142,6 +1230,19 @@
     'close-sheet': () => closeSheet(),
     'menu-rules': () => openPage('rules'),
     'menu-podium': () => openPage('podium'),
+    'open-archive': (el) => openPage('podium', el.dataset.id),
+    'del-archive': async (el) => {
+      if (!(await ask('Dieses Turnier aus dem Verlauf löschen?', 'Löschen', true))) return;
+      S.history = (S.history || []).filter((a) => a.id !== el.dataset.id);
+      save(); go('stats');
+    },
+    'rename-tour': () => {
+      const t = S.tournament;
+      if (!t) return;
+      openSheet('<h3>Turniername</h3><div class="sub">So erkennst du das Turnier später im Verlauf wieder.</div>' +
+        '<form id="tourNameForm"><input class="field" id="tourNameInput" value="' + esc(tourName(t)) + '" maxlength="40" autocomplete="off" enterkeyhint="done">' +
+        '<button type="submit" class="btn primary block" style="margin-top:14px">Speichern</button></form>');
+    },
     'edit-rule': (el) => editRule(el.dataset.id),
     'add-rule': () => editRule(null),
     'del-rule': async (el) => {
@@ -1156,16 +1257,22 @@
     import: () => { $('#importFile').value = ''; $('#importFile').click(); },
     'new-tournament': () => newTournamentSheet(),
     'new-same': async () => {
-      if (!(await ask('Aktuelles Turnier beenden und mit denselben Teams neu starten?', 'Neues Turnier', true))) return;
+      const running = S.tournament && !BP.ranking(S.tournament).finished;
+      if (running && !(await ask('Das laufende Turnier ist noch nicht fertig. Trotzdem beenden und neu starten?', 'Beenden', true))) return;
+      archiveCurrent();
       S.tournament = null; S.undo = []; save(); closeSheet(); go('bracket');
+      toast('📜 Gespeichert – jetzt neues Turnier einrichten');
     },
     'new-teams': async () => {
-      if (!(await ask('Aktuelles Turnier beenden und Teams neu bilden?', 'Neues Turnier', true))) return;
+      const running = S.tournament && !BP.ranking(S.tournament).finished;
+      if (running && !(await ask('Das laufende Turnier ist noch nicht fertig. Trotzdem beenden und Teams neu bilden?', 'Beenden', true))) return;
+      archiveCurrent();
       S.tournament = null; S.undo = []; S.teams = []; S.players = S.players.filter((p) => !p.joker);
       save(); closeSheet(); go('teams');
+      toast('📜 Gespeichert – jetzt neue Teams bilden');
     },
     'reset-all': async () => {
-      if (!(await ask('Wirklich ALLES löschen? Spieler, Teams, Turnier und Regeln werden entfernt.', 'Alles löschen', true))) return;
+      if (!(await ask('Wirklich ALLES löschen? Spieler, Teams, Turniere (auch frühere) und Regeln werden entfernt.', 'Alles löschen', true))) return;
       S = Store.defaults(); save(); ui.manual = false; closeSheet(); go('players');
     }
   };
@@ -1208,6 +1315,10 @@
       const name = $('#teamNameInput').value.trim();
       if (t && name) { t.name = name.slice(0, 32); save(); }
       closeSheet(); render();
+    } else if (f.id === 'tourNameForm') {
+      const name = $('#tourNameInput').value.trim();
+      if (S.tournament && name) { S.tournament.name = name.slice(0, 40); save(); }
+      closeSheet(); render();
     } else if (f.id === 'ruleForm') {
       const title = $('#ruleTitle').value.trim();
       const text = $('#ruleText').value.trim();
@@ -1232,7 +1343,7 @@
   $$('#tabbar button').forEach((b) => b.addEventListener('click', () => { if (ui.tab === b.dataset.tab && !ui.page) { $('#view').scrollTo({ top: 0, behavior: 'smooth' }); return; } go(b.dataset.tab); }));
   $('#menuBtn').addEventListener('click', openMenu);
   $('#undoBtn').addEventListener('click', undo);
-  $('#backBtn').addEventListener('click', () => { ui.page = null; render({ enter: true }); });
+  $('#backBtn').addEventListener('click', () => { ui.page = null; ui.archiveId = null; render({ enter: true }); });
   $('#sheetBackdrop').addEventListener('click', closeSheet);
 
   // Sheet nach unten wischen zum Schließen
