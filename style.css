@@ -197,7 +197,8 @@ label.lbl { display: block; font-size: 13px; font-weight: 700; color: var(--mute
 .pill.pink { background: rgba(255, 61, 127, .16); color: var(--pink); }
 
 /* ---------- Spieler ---------- */
-.add-row { display: flex; gap: 10px; position: sticky; top: -16px; z-index: 5; padding: 0 0 12px; background: var(--bg); margin: 0 0 4px; }
+.add-sticky { position: sticky; top: -16px; z-index: 5; background: var(--bg); padding: 0 0 12px; margin: 0 0 4px; }
+.add-row { display: flex; gap: 10px; }
 .add-row .btn { flex: none; width: 56px; padding: 0; font-size: 26px; }
 .list { list-style: none; margin: 0; padding: 0; }
 .list-item {
@@ -466,3 +467,16 @@ label.lbl { display: block; font-size: 13px; font-weight: 700; color: var(--mute
 .rank-row.hist { cursor: pointer; }
 .rank-row.hist:active { background: var(--card2); }
 .champ-banner .btn.block { max-width: 320px; margin-left: auto; margin-right: auto; }
+
+/* ---------- Faire Teams / Sterne ---------- */
+.stars-bar { display: flex; align-items: center; gap: 10px; margin: -4px 0 8px; }
+.stars-bar .switch-row { min-height: 48px; }
+.eye-btn { flex: none; }
+.star-pick { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.star-pick .seg { flex: 1; }
+.star-pick .seg button { color: var(--orange); letter-spacing: 1px; font-size: 16px; }
+.star-pick .seg button.on { color: #ffd34d; }
+.stars-btn { flex: none; min-width: 64px; min-height: 48px; border: 0; border-radius: 12px; background: rgba(255, 176, 32, .1); color: #ffd34d; font-size: 16px; letter-spacing: 1px; cursor: pointer; }
+.stars-btn:active { transform: scale(.94); }
+@media (max-width: 360px) { .hide-sm { display: none; } .eye-btn { padding: 0 10px; } }
+.section-title > span { white-space: nowrap; }
