@@ -1,6 +1,6 @@
 /* Service Worker: speichert alle Dateien, damit die App komplett offline läuft.
  * Bei Änderungen an der App die VERSION erhöhen, dann wird der Cache erneuert. */
-const VERSION = 'bierpong-v5';
+const VERSION = 'bierpong-v6';
 const FILES = [
   './',
   './index.html',

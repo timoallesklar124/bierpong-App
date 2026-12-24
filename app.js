@@ -97,8 +97,11 @@
 
   /* ---------------- Sheet ---------------- */
 
+  let sheetTimer = null;
   function openSheet(html) {
     const sh = $('#sheet');
+    clearTimeout(sheetTimer); // sonst leert das Schließen des vorigen Sheets das neue
+    clearTimeout(podiumTimer);
     sh.innerHTML = '<div class="grabber"></div>' + html;
     sh.classList.remove('closing');
     sh.hidden = false;
@@ -111,7 +114,8 @@
     ui.sheet = null;
     sh.classList.add('closing');
     $('#sheetBackdrop').hidden = true;
-    setTimeout(() => { sh.hidden = true; sh.classList.remove('closing'); sh.innerHTML = ''; }, 190);
+    clearTimeout(sheetTimer);
+    sheetTimer = setTimeout(() => { sh.hidden = true; sh.classList.remove('closing'); sh.innerHTML = ''; }, 190);
   }
 
   /* ---------------- Rendering ---------------- */
@@ -156,7 +160,11 @@
     if (ui.newPlayer) setTimeout(() => { ui.newPlayer = null; }, 0);
   }
 
+  // Geplanter Wechsel zur Siegerehrung; verfällt, sobald man selbst weitertippt
+  let podiumTimer = null;
+
   function go(tab) {
+    clearTimeout(podiumTimer);
     ui.page = null;
     ui.showStars = false;
     ui.archiveId = null;
@@ -168,6 +176,7 @@
   }
 
   function openPage(page, archiveId) {
+    clearTimeout(podiumTimer);
     ui.page = page;
     ui.archiveId = archiveId || null;
     closeSheet();
@@ -843,7 +852,11 @@
   function celebrate(champ) {
     confetti();
     toast('🏆 ' + teamName(champ) + ' ist Turniersieger!');
-    setTimeout(() => openPage('podium'), 1400);
+    const t = S.tournament;
+    clearTimeout(podiumTimer);
+    podiumTimer = setTimeout(() => {
+      if (S.tournament === t && BP.ranking(t).finished) openPage('podium');
+    }, 1400);
   }
 
   /* ---------- Zoom ---------- */
