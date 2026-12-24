@@ -27,7 +27,7 @@
       players: [],
       teams: [],
       settings: { teamSize: 2, oddMode: 'bigger', tables: 2, mode: 'ko', thirdPlace: true, cups: 10,
-        groupCount: 2, advancePerGroup: 2, shuffleSeeds: true },
+        groupCount: 2, advancePerGroup: 2, shuffleSeeds: true, balanceTeams: false, newStars: 2 },
       rules: defaultRules(),
       tournament: null,
       undo: [],
@@ -42,6 +42,7 @@
     out.settings = Object.assign({}, d.settings, s.settings || {});
     out.ui = Object.assign({}, d.ui, s.ui || {});
     if (!Array.isArray(out.players)) out.players = [];
+    out.players.forEach((p) => { if (![1, 2, 3].includes(p.stars)) p.stars = 2; });
     if (!Array.isArray(out.teams)) out.teams = [];
     if (!Array.isArray(out.rules)) out.rules = defaultRules();
     if (!Array.isArray(out.undo)) out.undo = [];

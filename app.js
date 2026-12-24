@@ -17,6 +17,7 @@
     shuffling: false,
     popTeams: false,
     newPlayer: null,
+    showStars: false,        // Sterne im Spieler-Tab sichtbar (Diskret-Modus)
     sheet: null              // Zustand des Spiel-Sheets
   };
 
@@ -157,6 +158,7 @@
 
   function go(tab) {
     ui.page = null;
+    ui.showStars = false;
     ui.archiveId = null;
     ui.tab = tab;
     S.ui.tab = tab;
@@ -178,9 +180,20 @@
 
   function renderPlayers() {
     const n = S.players.length;
-    let h = '<form class="add-row" id="addPlayerForm" autocomplete="off">' +
+    const bal = S.settings.balanceTeams;
+    let h = '<div class="stars-bar">' +
+      '<label class="switch-row grow"><span>⚖️ Faire Teams<span class="muted small hide-sm"> (Sterne)</span></span><span class="switch"><input type="checkbox" data-set="balanceTeams"' + (bal ? ' checked' : '') + '><span></span></span></label>' +
+      (bal ? '<button class="btn sm ghost eye-btn" data-act="toggle-stars" data-keepfocus>' + (ui.showStars ? '🙈 Verdecken' : '👁 Sterne zeigen') + '</button>' : '') + '</div>';
+    h += '<div class="add-sticky"><form class="add-row" id="addPlayerForm" autocomplete="off">' +
       '<input class="field" id="playerInput" name="name" placeholder="Name eingeben + Enter" enterkeyhint="next" autocapitalize="words" autocorrect="off" spellcheck="false">' +
       '<button class="btn primary" type="submit" aria-label="Hinzufügen" data-keepfocus>+</button></form>';
+    if (bal && ui.showStars) {
+      const ns = S.settings.newStars || 2;
+      h += '<div class="star-pick"><span class="muted small">Stärke<span class="hide-sm"> für neue Spieler</span>:</span><div class="seg">' +
+        [1, 2, 3].map((k) => '<button data-act="new-stars" data-v="' + k + '" data-keepfocus class="' + (ns === k ? 'on' : '') + '" aria-label="' + k + ' Sterne">' + '★'.repeat(k) + '</button>').join('') +
+        '</div></div>';
+    }
+    h += '</div>';
     h += '<div id="playerListWrap">' + playerListHTML() + '</div>';
     if (!n) {
       h += '<div class="empty"><div class="big">🏓</div><b>Noch keine Spieler</b><br>Tippe einen Namen ein und drücke Enter – das Feld bleibt offen für den nächsten.<br><span class="small">Tipp: Mehrere Namen mit Komma trennen.</span></div>';
@@ -192,19 +205,23 @@
     const n = S.players.length;
     if (!n) return '';
     const size = S.settings.teamSize;
+    const showStars = S.settings.balanceTeams && ui.showStars;
     let h = '<div class="section-title"><span>' + plural(n, 'Spieler', 'Spieler') + '</span><small>' +
-      (n >= size ? '→ ca. ' + plural(Math.floor(n / size), 'Team', 'Teams') + ' à ' + size + ' · ' : '') + 'neueste oben</small></div><ul class="list">';
+      (n >= size ? '→ ca. ' + plural(Math.floor(n / size), 'Team', 'Teams') + ' à ' + size : '') + '<span class="hide-sm"> · neueste oben</span></small></div><ul class="list">';
     // Neueste zuerst: so bleibt der gerade eingetippte Name direkt unter dem Eingabefeld sichtbar
     S.players.map((p, i) => [p, i]).reverse().forEach(([p, i]) => {
       h += '<li class="list-item' + (ui.newPlayer === p.id ? ' new' : '') + '"><span class="num">' + (i + 1) + '</span>' +
         '<span class="name" data-act="edit-player" data-id="' + p.id + '">' + esc(p.name) + (p.joker ? '<span class="jk pill ot">Joker</span>' : '') + '</span>' +
-        '<button class="icon-btn" data-act="edit-player" data-id="' + p.id + '" aria-label="Bearbeiten">✏️</button>' +
+        (showStars && !p.joker ? '<button class="stars-btn" data-act="stars" data-id="' + p.id + '" data-keepfocus aria-label="Stärke ändern">' + starsText(p.stars) + '</button>' : '') +
+        (showStars ? '' : '<button class="icon-btn" data-act="edit-player" data-id="' + p.id + '" aria-label="Bearbeiten">✏️</button>') +
         '<button class="icon-btn" data-act="del-player" data-id="' + p.id + '" aria-label="Löschen">🗑️</button></li>';
     });
     h += '</ul>';
     if (n >= 2) h += '<button class="btn beer block" data-act="go" data-tab="teams" style="margin-top:8px">Weiter zu den Teams →</button>';
     return h;
   }
+
+  function starsText(k) { k = k || 2; return '★'.repeat(k) + '☆'.repeat(3 - k); }
 
   function refreshPlayerList() {
     const wrap = $('#playerListWrap');
@@ -221,7 +238,7 @@
     const dupes = [];
     names.forEach((name) => {
       if (existing.has(name.toLowerCase())) { dupes.push(name); return; }
-      const p = { id: BP.uid('p'), name: name.slice(0, 40) };
+      const p = { id: BP.uid('p'), name: name.slice(0, 40), stars: S.settings.newStars || 2 };
       S.players.push(p);
       existing.add(name.toLowerCase());
       ui.newPlayer = p.id;
@@ -285,7 +302,8 @@
       h += '<div class="card"><h2>Teamgröße</h2><div class="seg">' +
         [1, 2, 3, 4].map((k) => '<button data-act="team-size" data-v="' + k + '" class="' + (k === s ? 'on' : '') + '">' + (k === 1 ? 'Einzel' : k + 'er') + '</button>').join('') +
         '</div><p class="muted small" style="margin:10px 2px 0">' + plural(n, 'Spieler', 'Spieler') + ' → ' +
-        (rest ? 'geht nicht glatt auf (' + rest + ' übrig)' : plural(full, 'Team', 'Teams') + ' à ' + s) + '</p></div>';
+        (rest ? 'geht nicht glatt auf (' + rest + ' übrig)' : plural(full, 'Team', 'Teams') + ' à ' + s) + '</p>' +
+        '<label class="switch-row" style="margin-top:6px"><span>⚖️ Faire Teams<br><span class="muted small">Sterne der Spieler beim Würfeln berücksichtigen</span></span><span class="switch"><input type="checkbox" data-set="balanceTeams"' + (S.settings.balanceTeams ? ' checked' : '') + '><span></span></span></label></div>';
 
       if (rest && full >= 1) {
         const mode = S.settings.oddMode;
@@ -326,7 +344,7 @@
     }
 
     if (S.teams.length) {
-      h += '<div class="section-title"><span>' + plural(S.teams.length, 'Team', 'Teams') + '</span>' +
+      h += '<div class="section-title"><span>' + plural(S.teams.length, 'Team', 'Teams') + (S.teamsBalanced && !ui.manual ? ' <span class="pill live">⚖️ Fair gemischt</span>' : '') + '</span>' +
         (!running && !ui.manual ? '<button class="btn sm ghost" data-act="clear-teams">Auflösen</button>' : '') + '</div>';
       h += '<div class="team-grid">';
       S.teams.forEach((t, i) => {
@@ -368,7 +386,7 @@
     else if (S.settings.oddMode === 'smaller') count = full + 1;
     else if (S.settings.oddMode === 'joker') {
       for (let i = 1; i <= s - rest; i++) {
-        const j = { id: BP.uid('p'), name: 'Joker ' + i, joker: true };
+        const j = { id: BP.uid('p'), name: 'Joker ' + i, joker: true, stars: 2 };
         S.players.push(j);
         ids.push(j.id);
       }
@@ -376,8 +394,16 @@
     } else count = full;
     if (n < s) count = 1;
     ids = BP.shuffle(ids);
-    const groups = Array.from({ length: count }, () => []);
+    let groups = Array.from({ length: count }, () => []);
     ids.forEach((id, i) => groups[i % count].push(id));
+    S.teamsBalanced = false;
+    if (S.settings.balanceTeams && count > 1) {
+      // gleiche Teamgrößen wie beim Zufall, aber nach Sternen ausgeglichen
+      const sizes = groups.map((g) => g.length);
+      const ps = ids.map((id) => ({ id, stars: (playerById(id) || {}).stars || 2 }));
+      groups = BP.balancedGroups(ps, sizes);
+      S.teamsBalanced = true;
+    }
     const old = S.teams;
     S.teams = [];
     groups.forEach((g, i) => {
@@ -405,6 +431,7 @@
 
   function startManual() {
     ui.manual = true;
+    S.teamsBalanced = false;
     ui.selected = null;
     if (!S.teams.length) {
       const { full, rest } = oddInfo();
@@ -1224,6 +1251,23 @@
     },
     win: (el) => saveResult(el.dataset.k),
     'clear-result': () => clearResult(),
+    'toggle-stars': () => {
+      const typing = document.activeElement && document.activeElement.id === 'playerInput';
+      ui.showStars = !ui.showStars; render();
+      if (typing) $('#playerInput').focus();
+    },
+    'new-stars': (el) => {
+      S.settings.newStars = +el.dataset.v; save();
+      $$('.star-pick .seg button').forEach((b) => b.classList.toggle('on', b === el));
+    },
+    stars: (el) => {
+      const p = playerById(el.dataset.id);
+      if (!p) return;
+      p.stars = ((p.stars || 2) % 3) + 1;
+      save();
+      el.textContent = starsText(p.stars);
+      vibrate(8);
+    },
     confetti: () => confetti(),
     'share-app': () => shareAppSheet(),
     'share-link': () => shareLink(),

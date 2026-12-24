@@ -229,5 +229,49 @@ ok(BP.validateSettings(8, { mode: 'groups', groupCount: 2, advancePerGroup: 5 })
   ok(st.diff === 3 && st.ot === 1, 'Statistik: Becherdifferenz +3, 1× Overtime');
 }
 
+/* ---------------- Faire Teams (Sterne) ---------------- */
+section('Faire Teams: 4 × ★★★ + 4 × ★ in 2er-Teams');
+{
+  const ps = [];
+  for (let i = 0; i < 4; i++) ps.push({ id: 'S' + i, stars: 3 }, { id: 'W' + i, stars: 1 });
+  let allMixed = true;
+  const pairings = new Set();
+  for (let run = 0; run < 200; run++) {
+    const g = BP.balancedGroups(ps, [2, 2, 2, 2], rng(run + 1));
+    g.forEach((t) => {
+      const st = t.map((id) => ps.find((p) => p.id === id).stars).sort();
+      if (st.join() !== '1,3') allMixed = false;
+    });
+    pairings.add(g.map((t) => t.slice().sort().join('+')).sort().join(' | '));
+  }
+  ok(allMixed, 'in 200 Läufen hat jedes Team genau einen ★★★ und einen ★');
+  ok(pairings.size > 10, 'trotzdem zufällig: ' + pairings.size + ' verschiedene Paarungen');
+}
+for (const [n, size] of [[10, 2], [16, 2], [22, 2], [15, 3], [24, 3]]) {
+  section('Faire Teams: ' + n + ' Spieler, ' + size + 'er-Teams, zufällige Sterne');
+  let good = true, worst = 0;
+  for (let run = 0; run < 150; run++) {
+    const r = rng(run * 7 + n);
+    const ps = Array.from({ length: n }, (_, i) => ({ id: 'P' + i, stars: 1 + Math.floor(r() * 3) }));
+    const sizes = Array.from({ length: n / size }, () => size);
+    const g = BP.balancedGroups(ps, sizes, r);
+    const flat = g.flat();
+    if (flat.length !== n || new Set(flat).size !== n) good = false;
+    if (g.some((t, i) => t.length !== sizes[i])) good = false;
+    const sums = g.map((t) => t.reduce((s, id) => s + ps.find((p) => p.id === id).stars, 0));
+    worst = Math.max(worst, Math.max(...sums) - Math.min(...sums));
+  }
+  ok(good, 'alle Spieler genau einmal verteilt, Teamgrößen stimmen');
+  ok(worst <= 2, 'größter Stärke-Unterschied zwischen Teams: ' + worst + ' (erlaubt ≤ 2)');
+}
+{
+  section('Faire Teams: ungleiche Teamgrößen (13 Spieler → 5×2 + 1×3)');
+  const r = rng(5);
+  const ps = Array.from({ length: 13 }, (_, i) => ({ id: 'P' + i, stars: (i % 3) + 1 }));
+  const g = BP.balancedGroups(ps, [3, 2, 2, 2, 2, 2], r);
+  ok(g.map((t) => t.length).join() === '3,2,2,2,2,2', 'Teamgrößen eingehalten');
+  ok(new Set(g.flat()).size === 13, 'alle 13 Spieler verteilt');
+}
+
 console.log('\n' + passed + ' bestanden, ' + failed + ' fehlgeschlagen');
 process.exit(failed ? 1 : 0);

@@ -543,8 +543,33 @@
     return prefix + m.round + '·' + (m.pos + 1);
   }
 
+  /**
+   * Faire Teams: players = [{ id, stars }], sizes = Teamgrößen (z. B. [2,2,2,2]).
+   * Stärkste zuerst (gleiche Sterne zufällig), jeweils ins Team mit der niedrigsten
+   * Durchschnittsstärke, das noch Platz hat (Gleichstand zufällig).
+   * Gibt Arrays von Spieler-IDs zurück, in der Reihenfolge von sizes.
+   */
+  function balancedGroups(players, sizes, rnd) {
+    const r = rnd || Math.random;
+    const sorted = shuffle(players, r).sort((a, b) => (b.stars || 2) - (a.stars || 2));
+    const teams = sizes.map((size) => ({ size, ids: [], sum: 0 }));
+    sorted.forEach((p) => {
+      let best = [], bestVal = Infinity;
+      teams.forEach((t) => {
+        if (t.ids.length >= t.size) return;
+        const val = t.sum / t.size;
+        if (val < bestVal - 1e-9) { bestVal = val; best = [t]; }
+        else if (Math.abs(val - bestVal) < 1e-9) best.push(t);
+      });
+      const t = best[Math.floor(r() * best.length)];
+      t.ids.push(p.id);
+      t.sum += p.stars || 2;
+    });
+    return teams.map((t) => t.ids);
+  }
+
   return {
-    BYE, uid, shuffle, nextPow2, seedOrder, roundRobin, validateSettings,
+    BYE, uid, shuffle, balancedGroups, nextPow2, seedOrder, roundRobin, validateSettings,
     createTournament, resolve, normalize, setResult, clearResult, impactOf,
     assignTables, queue, champion, stats, ranking, roundLabel, slotLabel, shortLabel,
     isRealTeam, compareOrder
